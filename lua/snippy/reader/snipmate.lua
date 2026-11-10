@@ -215,28 +215,27 @@ end
 
 local function load_scope(scope, stack)
     local snips = {}
-    local extends = {}
     for _, file in ipairs(list_files(scope)) do
         local result = {}
-        local extended
+        local extends
         if file:match('.snippets$') then
-            result, extended = read_snippets_file(file)
-            extends = vim.list_extend(extends, extended)
+            result, extends = read_snippets_file(file)
+
+            for _, extended in ipairs(extends) do
+                if vim.tbl_contains(stack, extended) then
+                    error(
+                        string.format(
+                            'Recursive dependency found: %s',
+                            table.concat(vim.iter({ stack, extended }):flatten():totable(), ' -> ')
+                        )
+                    )
+                end
+                local extended_result = load_scope(extended, vim.iter({ stack, scope }):flatten():totable())
+                snips = util.merge_snippets(snips, extended_result)
+            end
         elseif file:match('.snippet$') then
             result = read_snippet_file(file, scope)
         end
-        snips = util.merge_snippets(snips, result)
-    end
-    for _, extended in ipairs(extends) do
-        if vim.tbl_contains(stack, extended) then
-            error(
-                string.format(
-                    'Recursive dependency found: %s',
-                    table.concat(vim.iter({ stack, extended }):flatten():totable(), ' -> ')
-                )
-            )
-        end
-        local result = load_scope(extended, vim.iter({ stack, scope }):flatten():totable())
         snips = util.merge_snippets(snips, result)
     end
     return snips
