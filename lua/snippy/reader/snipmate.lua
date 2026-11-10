@@ -214,6 +214,8 @@ local function list_files(ftype)
 end
 
 local function load_scope(scope, stack)
+    stack = { scope, unpack(stack) }
+
     local snips = {}
     for _, file in ipairs(list_files(scope)) do
         local result = {}
@@ -225,13 +227,12 @@ local function load_scope(scope, stack)
                 if vim.tbl_contains(stack, extended) then
                     error(
                         string.format(
-                            'Recursive dependency found: %s',
-                            table.concat(vim.iter({ stack, extended }):flatten():totable(), ' -> ')
+                            'Recursive dependency found: %s -> %s',
+                            vim.iter(stack):rev():join(' -> '), extended
                         )
                     )
                 end
-                local extended_result = load_scope(extended, vim.iter({ stack, scope }):flatten():totable())
-                snips = util.merge_snippets(snips, extended_result)
+                snips = util.merge_snippets(snips, load_scope(extended, stack))
             end
         elseif file:match('.snippet$') then
             result = read_snippet_file(file, scope)
